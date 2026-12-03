@@ -1,0 +1,373 @@
+import java.io.*;
+import java.util.*;
+
+public class Main {
+    private static final int MAX_OFFERS = 300;
+    private static final Map<String, Integer> NAME_TO_IDX = new HashMap<>();
+    private static final String[] IDX_TO_NAME = new String[5];
+
+    static class Bundle {
+        final long cost;
+        final int pieces;
+        final int[] counts;
+
+        Bundle(long cost, int pieces, int[] counts) {
+            this.cost = cost;
+            this.pieces = pieces;
+            this.counts = counts;
+        }
+    }
+
+    static class Listing {
+        final int type;
+        final long count;
+
+        Listing(int type, long count) {
+            this.type = type;
+            this.count = count;
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
+        PrintWriter out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.out)));
+
+        String line = br.readLine();
+        if (line == null) return;
+        line = line.trim();
+        if (line.isEmpty()) return;
+
+        int S = Integer.parseInt(line);
+
+        long[] owned = new long[5];
+        long[] aVals = new long[5];
+
+        for (int idx = 0; idx < 5; idx++) {
+            line = br.readLine();
+            if (line == null) return;
+            line = line.trim();
+            String[] parts = line.split("\\s+");
+            String name = parts[0];
+            long o = Long.parseLong(parts[1]);
+            long a = Long.parseLong(parts[2]);
+
+            NAME_TO_IDX.put(name, idx);
+            IDX_TO_NAME[idx] = name;
+            owned[idx] = o;
+            aVals[idx] = a;
+        }
+
+        line = br.readLine();
+        if (line == null) return;
+
+        int N = Integer.parseInt(line.trim());
+        List<Listing> listings = new ArrayList<>();
+
+        for (int i = 0; i < N; i++) {
+            line = br.readLine();
+            if (line == null) break;
+            line = line.trim();
+            String[] parts = line.split("\\s+");
+            int type = NAME_TO_IDX.get(parts[0]);
+            long cnt = Long.parseLong(parts[1]);
+            listings.add(new Listing(type, cnt));
+        }
+
+        List<Bundle> allBundles = generateAllBundles(aVals, 10);
+        List<int[]> candidates = initCandidates(10);
+
+        long finalBowl = 0;
+        int offersMade = 0;
+
+        for (Listing listing : listings) {
+            if (sum(owned) == 0 || offersMade >= MAX_OFFERS) {
+                break;
+            }
+
+            int listType = listing.type;
+            long listCnt = listing.count;
+            long listVal = listCnt * aVals[listType];
+
+            int[] offer1 = chooseBestBundle(
+                    allBundles, candidates, owned, new int[5], 0, 0,
+                    listType, listCnt, listVal
+            );
+
+            if (offer1 == null) {
+                offer1 = getFallbackBundle(owned, aVals);
+            }
+
+            out.println(formatOffer(offer1));
+            out.flush();
+            offersMade++;
+
+            line = br.readLine();
+            if (line == null) break;
+
+            String resp = line.trim();
+            if (resp.isEmpty()) break;
+
+            if (resp.equals("ACCEPT")) {
+                candidates = filterCandidates(candidates, offer1, listType, listCnt, true);
+                for (int i = 0; i < 5; i++) {
+                    owned[i] -= offer1[i];
+                }
+                finalBowl += listVal;
+            } else if (resp.equals("ADD")) {
+                candidates = filterCandidates(candidates, offer1, listType, listCnt, false);
+
+                long[] remAvail = new long[5];
+                for (int i = 0; i < 5; i++) {
+                    remAvail[i] = owned[i] - offer1[i];
+                }
+
+                long baseCost = 0;
+                int basePieces = 0;
+                for (int i = 0; i < 5; i++) {
+                    baseCost += (long) offer1[i] * aVals[i];
+                    basePieces += offer1[i];
+                }
+
+                int[] offer2 = chooseBestBundle(
+                        allBundles, candidates, remAvail, offer1, baseCost, basePieces,
+                        listType, listCnt, listVal
+                );
+
+                if (offer2 == null && basePieces < 10) {
+                    offer2 = getFallbackBundle(remAvail, aVals);
+                }
+
+                if (offer2 != null && offersMade < MAX_OFFERS) {
+                    out.println(formatOffer(offer2));
+                    out.flush();
+                    offersMade++;
+
+                    line = br.readLine();
+                    if (line == null) break;
+
+                    String resp2 = line.trim();
+                    if (resp2.isEmpty()) break;
+
+                    int[] totOffer = new int[5];
+                    for (int i = 0; i < 5; i++) {
+                        totOffer[i] = offer1[i] + offer2[i];
+                    }
+
+                    if (resp2.equals("ACCEPT")) {
+                        candidates = filterCandidates(candidates, totOffer, listType, listCnt, true);
+                        for (int i = 0; i < 5; i++) {
+                            owned[i] -= totOffer[i];
+                        }
+                        finalBowl += listVal;
+                    } else {
+                        candidates = filterCandidates(candidates, totOffer, listType, listCnt, false);
+                    }
+                } else {
+                    out.println("WALK");
+                    out.flush();
+                    offersMade++;
+                }
+            } else if (resp.equals("DECLINE")) {
+                candidates = filterCandidates(candidates, offer1, listType, listCnt, false);
+            }
+        }
+
+        out.flush();
+    }
+
+    private static long sum(long[] arr) {
+        long s = 0;
+        for (long x : arr) {
+            s += x;
+        }
+        return s;
+    }
+
+    private static List<Bundle> generateAllBundles(long[] aVals, int maxPieces) {
+        List<Bundle> bundles = new ArrayList<>();
+        int[] counts = new int[5];
+        generateBundlesRec(aVals, maxPieces, 0, counts, bundles);
+
+        bundles.sort((x, y) -> {
+            int cmp = Long.compare(x.cost, y.cost);
+            if (cmp != 0) return cmp;
+            return Integer.compare(x.pieces, y.pieces);
+        });
+
+        return bundles;
+    }
+
+    private static void generateBundlesRec(
+            long[] aVals, int maxPieces, int idx, int[] counts, List<Bundle> bundles
+    ) {
+        if (idx == 5) {
+            int total = 0;
+            for (int c : counts) {
+                total += c;
+            }
+
+            if (total >= 1 && total <= maxPieces) {
+                long cost = 0;
+                for (int i = 0; i < 5; i++) {
+                    cost += (long) counts[i] * aVals[i];
+                }
+                bundles.add(new Bundle(cost, total, counts.clone()));
+            }
+            return;
+        }
+
+        for (int v = 0; v <= maxPieces; v++) {
+            counts[idx] = v;
+            generateBundlesRec(aVals, maxPieces, idx + 1, counts, bundles);
+        }
+    }
+
+    private static List<int[]> initCandidates(int maxB) {
+        List<int[]> candidates = new ArrayList<>();
+        int[] b = new int[5];
+        initCandidatesRec(maxB, 0, b, candidates);
+        return candidates;
+    }
+
+    private static void initCandidatesRec(int maxB, int idx, int[] b, List<int[]> candidates) {
+        if (idx == 5) {
+            candidates.add(b.clone());
+            return;
+        }
+
+        for (int v = 1; v <= maxB; v++) {
+            b[idx] = v;
+            initCandidatesRec(maxB, idx + 1, b, candidates);
+        }
+    }
+
+    private static List<int[]> filterCandidates(
+            List<int[]> candidates, int[] offer, int listType, long listCnt, boolean accepted
+    ) {
+        List<int[]> filtered = new ArrayList<>();
+
+        for (int[] b : candidates) {
+            long gain = 0;
+            for (int i = 0; i < 5; i++) {
+                gain += (long) offer[i] * b[i];
+            }
+            gain -= listCnt * b[listType];
+
+            if ((gain > 0) == accepted) {
+                filtered.add(b);
+            }
+        }
+
+        return filtered.isEmpty() ? candidates : filtered;
+    }
+
+    private static int[] chooseBestBundle(
+            List<Bundle> allBundles,
+            List<int[]> candidates,
+            long[] avail,
+            int[] baseOffer,
+            long baseCost,
+            int basePieces,
+            int listType,
+            long listCnt,
+            long listVal
+    ) {
+        int nCand = candidates.size();
+        if (nCand == 0) return null;
+
+        long[] baseGains = new long[nCand];
+        for (int ci = 0; ci < nCand; ci++) {
+            int[] b = candidates.get(ci);
+            long g = 0;
+            for (int i = 0; i < 5; i++) {
+                g += (long) baseOffer[i] * b[i];
+            }
+            g -= listCnt * b[listType];
+            baseGains[ci] = g;
+        }
+
+        int[] bestBundle = null;
+        double bestScore = -1.0;
+
+        for (Bundle bnd : allBundles) {
+            if (basePieces + bnd.pieces > 10) {
+                continue;
+            }
+
+            boolean fits = true;
+            for (int i = 0; i < 5; i++) {
+                if (bnd.counts[i] > avail[i]) {
+                    fits = false;
+                    break;
+                }
+            }
+            if (!fits) {
+                continue;
+            }
+
+            long totalCost = baseCost + bnd.cost;
+            long profit = listVal - totalCost;
+            if (profit <= 0) {
+                continue;
+            }
+
+            int acceptCnt = 0;
+            for (int ci = 0; ci < nCand; ci++) {
+                int[] b = candidates.get(ci);
+                long gain = baseGains[ci];
+                for (int i = 0; i < 5; i++) {
+                    gain += (long) bnd.counts[i] * b[i];
+                }
+                if (gain > 0) {
+                    acceptCnt++;
+                }
+            }
+
+            if (acceptCnt == 0) {
+                continue;
+            }
+
+            double prob = (double) acceptCnt / nCand;
+            double score = prob * profit;
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestBundle = bnd.counts.clone();
+            }
+        }
+
+        return bestBundle;
+    }
+
+    private static int[] getFallbackBundle(long[] avail, long[] aVals) {
+        int bestIdx = -1;
+        long lowestVal = 0;
+
+        for (int i = 0; i < 5; i++) {
+            if (avail[i] > 0 && (bestIdx == -1 || aVals[i] < lowestVal)) {
+                lowestVal = aVals[i];
+                bestIdx = i;
+            }
+        }
+
+        if (bestIdx == -1) {
+            return null;
+        }
+
+        int[] bundle = new int[5];
+        bundle[bestIdx] = 1;
+        return bundle;
+    }
+
+    private static String formatOffer(int[] offer) {
+        StringBuilder sb = new StringBuilder("OFFER");
+
+        for (int i = 0; i < 5; i++) {
+            if (offer[i] > 0) {
+                sb.append(' ').append(IDX_TO_NAME[i]).append(' ').append(offer[i]);
+            }
+        }
+
+        return sb.toString();
+    }
+}
