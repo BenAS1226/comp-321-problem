@@ -66,7 +66,7 @@ N = read_int(INT, 1, 300, "N")
 type_re = "(" + "|".join(TYPES) + ")"
 listings = []
 for i in range(N):
-    name, c_tok = read_line(f"{TYPE} {INT}") 
+    name, c_tok = read_line(f"{type_re} {INT}")
     c = int(c_tok)
     assert 1 <= c <= 10, f"listing {i + 1}: c out of range: {c}"
     listings.append((TYPES.index(name), c)) 
