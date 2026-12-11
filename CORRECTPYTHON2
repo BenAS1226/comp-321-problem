@@ -6,9 +6,8 @@ MAX_OFFERS = 300
 NAME_TO_IDX = {}
 IDX_TO_NAME = {}
 
-
+# all possible bundles
 def generate_all_bundles(a_vals, max_pieces=10):
-    """Generates all valid candy bundles (1 to 10 pieces) Alice can offer."""
     bundles = []
     for counts in product(range(max_pieces + 1), repeat=5):
         total_pieces = sum(counts)
@@ -20,12 +19,12 @@ def generate_all_bundles(a_vals, max_pieces=10):
 
 
 def init_candidates(max_b=10):
-    """All possible hidden satisfaction vectors for Bob (the interactor) in [1..max_b]^5."""
+    # All possible hidden satisfaction vectors for Bob 
     return list(product(range(1, max_b + 1), repeat=5))
 
 
 def filter_candidates(candidates, offer, list_type, list_cnt, accepted):
-    """Filters Bob's possible satisfaction values based on whether he accepted or rejected."""
+    # Filters Bob's possible satisfaction values based on whether he accepted or reject
     filtered = []
     for b in candidates:
         gain = sum(offer[i] * b[i] for i in range(5)) - list_cnt * b[list_type]
@@ -37,7 +36,7 @@ def filter_candidates(candidates, offer, list_type, list_cnt, accepted):
 def choose_best_bundle(
     all_bundles, candidates, avail, base_offer, base_cost, base_pieces, list_type, list_cnt, list_val
 ):
-    """Selects the bundle for Alice that maximizes expected satisfaction profit."""
+    # Selects the bundle for Alice
     best_bundle = None
     best_score = -1.0
     n_cand = len(candidates)
@@ -73,7 +72,7 @@ def choose_best_bundle(
 
 
 def get_fallback_bundle(avail, a_vals):
-    """If no profitable offer exists, Alice offers 1 piece of her lowest-value candy."""
+    # If no profitable offer exists, Alice offers 1 piece of her lowest-value candy.
     best_idx = -1
     lowest_val = float('inf')
     for i in range(5):
@@ -88,7 +87,7 @@ def get_fallback_bundle(avail, a_vals):
 
 
 def format_offer(offer):
-    """Formats Alice's offer as 'OFFER <candy> <count> ...'."""
+    # Formats Alice's offer 
     parts = ["OFFER"]
     for i in range(5):
         if offer[i] > 0:
@@ -147,7 +146,7 @@ def main():
         print(format_offer(offer1), flush=True)
         offers_made += 1
 
-        # 2. Read Bob's (the interactor's) reply: ACCEPT, ADD, or DECLINE
+        # 2. Read Bob's reply
         resp = input_data().strip()
         if not resp:
             break
