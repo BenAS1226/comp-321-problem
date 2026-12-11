@@ -20,6 +20,7 @@ public class Main {
 
     static class Listing {
         final int type;
+        // to prevent overflow
         final long count;
 
         Listing(int type, long count) {
@@ -37,6 +38,7 @@ public class Main {
         line = line.trim();
         if (line.isEmpty()) return;
 
+        // satisfaction
         int S = Integer.parseInt(line);
 
         long[] owned = new long[5];
@@ -51,6 +53,7 @@ public class Main {
             long o = Long.parseLong(parts[1]);
             long a = Long.parseLong(parts[2]);
 
+            // index to candy name translation
             NAME_TO_IDX.put(name, idx);
             IDX_TO_NAME[idx] = name;
             owned[idx] = o;
@@ -72,7 +75,7 @@ public class Main {
             long cnt = Long.parseLong(parts[1]);
             listings.add(new Listing(type, cnt));
         }
-
+        // generate all bundles
         List<Bundle> allBundles = generateAllBundles(aVals, 10);
         List<int[]> candidates = initCandidates(10);
 
@@ -96,7 +99,7 @@ public class Main {
             if (offer1 == null) {
                 offer1 = getFallbackBundle(owned, aVals);
             }
-
+            // format offer
             out.println(formatOffer(offer1));
             out.flush();
             offersMade++;
@@ -127,7 +130,7 @@ public class Main {
                     baseCost += (long) offer1[i] * aVals[i];
                     basePieces += offer1[i];
                 }
-
+                // most profitable bundle
                 int[] offer2 = chooseBestBundle(
                         allBundles, candidates, remAvail, offer1, baseCost, basePieces,
                         listType, listCnt, listVal
@@ -240,7 +243,7 @@ public class Main {
             initCandidatesRec(maxB, idx + 1, b, candidates);
         }
     }
-
+    // filter candidates based on response
     private static List<int[]> filterCandidates(
             List<int[]> candidates, int[] offer, int listType, long listCnt, boolean accepted
     ) {
@@ -338,7 +341,7 @@ public class Main {
 
         return bestBundle;
     }
-
+    // cheapest candy needed to add to offer
     private static int[] getFallbackBundle(long[] avail, long[] aVals) {
         int bestIdx = -1;
         long lowestVal = 0;
